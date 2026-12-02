@@ -9,17 +9,24 @@ import (
 	"github.com/rivo/tview"
 )
 
-const dataFile = "notes.json"
-
-var (
-	notes []string
-	cur   int
+const (
+	dataFile   = "notes.json"
+	colorBg    = "#1e1e2e"
+	colorWhite = "#ffffff"
+	colorRed   = "#ff004c"
 )
 
+var notes []string
+var cur int
+
 func load() {
-	if b, err := os.ReadFile(dataFile); err == nil {
-		json.Unmarshal(b, &notes)
+	b, err := os.ReadFile(dataFile)
+
+	if err != nil { //TODO Maybe trigger some errors?
+		return
 	}
+
+	json.Unmarshal(b, &notes)
 }
 
 func save() {
@@ -27,14 +34,20 @@ func save() {
 	os.WriteFile(dataFile, b, 0o644)
 }
 
-func title(s string) string {
+func getNoteTitle(s string) string {
 	t := strings.SplitN(s, "\n", 2)[0]
 
 	if t == "" {
-		return "(empty)"
+		return "<empty>"
 	}
 
 	return t
+}
+
+func initialiseBorderColorsListOrEditor(element *tview.Box) {
+	element.SetBorderColor(tcell.GetColor(colorWhite))
+	element.SetFocusFunc(func() { element.SetBorderColor(tcell.GetColor(colorRed)) })
+	element.SetBlurFunc(func() { element.SetBorderColor(tcell.GetColor(colorWhite)) })
 }
 
 func main() {
@@ -42,19 +55,31 @@ func main() {
 
 	app := tview.NewApplication()
 
+	tview.Styles.PrimitiveBackgroundColor = tcell.GetColor(colorBg)
+	tview.Styles.TitleColor = tcell.GetColor(colorWhite)
+	tview.Styles.BorderColor = tcell.GetColor(colorWhite)
+
+	header := tview.NewTextView().SetTextColor(tcell.GetColor(colorRed)).SetTextAlign(tview.AlignCenter).SetText("MEAT-PROXY")
+
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true).SetTitle(" Notes ")
+	initialiseBorderColorsListOrEditor(list.Box)
+
 	editor := tview.NewTextArea()
 	editor.SetBorder(true).SetTitle(" Edit ")
-	add := tview.NewButton("Add")
-	del := tview.NewButton("Delete")
+	initialiseBorderColorsListOrEditor(editor.Box)
+
+	help := tview.NewTextView().SetText("Tab: Switch panel focus | n: New note | Delete: Remove note")
 
 	refresh := func() {
+		curAux := cur // remember before Clear/AddItem overwrite it
 		list.Clear()
 
 		for _, n := range notes {
-			list.AddItem(title(n), "", 0, nil)
+			list.AddItem(getNoteTitle(n), "", 0, nil)
 		}
+
+		cur = curAux // restore - so we can focus the newly added note!
 
 		if len(notes) > 0 {
 			list.SetCurrentItem(cur)
@@ -67,30 +92,37 @@ func main() {
 	}
 
 	list.SetChangedFunc(func(i int, _, _ string, _ rune) {
-		if i < len(notes) {
-			cur = i
-			editor.SetText(notes[i], true)
+		if i >= len(notes) {
+			return
 		}
+
+		cur = i
+		editor.SetText(notes[i], true)
 	})
 
 	editor.SetChangedFunc(func() {
-		if cur < len(notes) {
-			t := editor.GetText()
-			notes[cur] = t
-			list.SetItemText(cur, title(t), "")
-			save()
+		if cur >= len(notes) {
+			return
 		}
+
+		t := editor.GetText()
+		notes[cur] = t
+		list.SetItemText(cur, getNoteTitle(t), "")
+
+		save()
 	})
 
-	add.SetSelectedFunc(func() {
+	doAdd := func() {
 		notes = append(notes, "")
 		cur = len(notes) - 1
+
 		refresh()
 		save()
-		app.SetFocus(editor)
-	})
 
-	del.SetSelectedFunc(func() {
+		app.SetFocus(editor)
+	}
+
+	doDelete := func() {
 		if len(notes) == 0 {
 			return
 		}
@@ -107,36 +139,56 @@ func main() {
 
 		refresh()
 		save()
+
 		app.SetFocus(list)
-	})
+	}
 
-	top := tview.NewFlex().AddItem(list, 30, 0, true).AddItem(editor, 0, 1, false)
-
-	bottom := tview.NewFlex().
-		AddItem(add, 10, 0, false).
-		AddItem(nil, 1, 0, false).
-		AddItem(del, 10, 0, false).
-		AddItem(nil, 0, 1, false)
-
-	root := tview.NewFlex().SetDirection(tview.FlexRow).
-		AddItem(top, 0, 1, true).
-		AddItem(bottom, 1, 0, false)
-
-	order := []tview.Primitive{list, editor, add, del}
-
-	app.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
-		if e.Key() == tcell.KeyTab {
-			for i, p := range order {
-				if p.HasFocus() {
-					app.SetFocus(order[(i+1)%len(order)])
-					break
-				}
-			}
+	list.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
+		if e.Key() == tcell.KeyDelete { // On delete keyboard button press - remove a note
+			doDelete()
 
 			return nil
 		}
 
-		return e
+		if e.Rune() == 'n' { // On n keyboard button press - add a new note
+			doAdd()
+
+			return nil
+		}
+
+		return e // Pass other keys through
+	})
+
+	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
+
+	bottom := tview.NewFlex().
+		AddItem(nil, 1, 0, false).
+		AddItem(nil, 1, 0, false).
+		AddItem(help, 0, 1, false)
+
+	root := tview.NewFlex().SetDirection(tview.FlexRow).
+		AddItem(header, 1, 0, false).
+		AddItem(top, 0, 1, true).
+		AddItem(bottom, 1, 0, false)
+
+	order := []tview.Primitive{list, editor} //TABCYCLE?
+
+	app.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
+		if e.Key() != tcell.KeyTab {
+			return e
+		}
+
+		for i, p := range order {
+			if !p.HasFocus() {
+				continue
+			}
+
+			app.SetFocus(order[(i+1)%len(order)])
+
+			break
+		}
+
+		return nil
 	})
 
 	refresh()
