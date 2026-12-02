@@ -85,9 +85,12 @@ func main() {
 
 	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
 
+	spacer1 := tview.NewBox()
+	spacer2 := tview.NewBox()
+
 	bottom := tview.NewFlex().
-		AddItem(nil, 1, 0, false).
-		AddItem(nil, 1, 0, false).
+		AddItem(spacer1, 1, 0, false).
+		AddItem(spacer2, 1, 0, false).
 		AddItem(help, 0, 1, false)
 
 	root := tview.NewFlex().SetDirection(tview.FlexRow).
@@ -174,9 +177,12 @@ func main() {
 		normal := getThemeColor("colorNormal")
 		accent := getThemeColor("colorAccent")
 
-		for _, b := range []*tview.Box{list.Box, editor.Box, header.Box, help.Box, top.Box, bottom.Box, root.Box} {
+		for _, b := range []*tview.Box{list.Box, editor.Box, header.Box, help.Box, spacer1, spacer2, top.Box, bottom.Box, root.Box} {
 			b.SetBackgroundColor(bg)
 		}
+
+		header.SetBackgroundColor(bg) // This fixes, change the way the for loop above works..
+		// Maybe remove the spacers..
 
 		for _, b := range []*tview.Box{list.Box, editor.Box} {
 			b.SetTitleColor(normal)
