@@ -10,14 +10,26 @@ import (
 )
 
 const (
-	dataFile   = "notes.json"
-	colorBg    = "#1e1e2e"
-	colorWhite = "#ffffff"
-	colorRed   = "#ff004c"
+	dataFile = "notes.json"
 )
 
 var notes []string
 var cur int
+
+type Theme map[string]string
+
+var themes = []Theme{
+	{"colorBg": "#1e1e2e", "colorNormal": "#ffffff", "colorAccent": "#ff004c"}, // meat-proxy default
+	{"colorBg": "#1e1e2e", "colorNormal": "#f8f8f2", "colorAccent": "#585b70"}, // mocha
+	{"colorBg": "#282a36", "colorNormal": "#ffffff", "colorAccent": "#6272a4"}, // dracula
+	{"colorBg": "#fdf6e3", "colorNormal": "#657b83", "colorAccent": "#93a1a1"}, // solarized light
+}
+
+var themeIdx int
+
+func getThemeColor(colorType string) tcell.Color { //TODO -> THEMEIDX
+	return tcell.GetColor(themes[themeIdx][colorType])
+}
 
 func load() {
 	b, err := os.ReadFile(dataFile)
@@ -45,9 +57,9 @@ func getNoteTitle(s string) string {
 }
 
 func initialiseBorderColorsListOrEditor(element *tview.Box) {
-	element.SetBorderColor(tcell.GetColor(colorWhite))
-	element.SetFocusFunc(func() { element.SetBorderColor(tcell.GetColor(colorRed)) })
-	element.SetBlurFunc(func() { element.SetBorderColor(tcell.GetColor(colorWhite)) })
+	element.SetBorderColor(getThemeColor("colorNormal"))
+	element.SetFocusFunc(func() { element.SetBorderColor(getThemeColor("colorAccent")) })
+	element.SetBlurFunc(func() { element.SetBorderColor(getThemeColor("colorNormal")) })
 }
 
 func main() {
@@ -55,11 +67,11 @@ func main() {
 
 	app := tview.NewApplication()
 
-	tview.Styles.PrimitiveBackgroundColor = tcell.GetColor(colorBg)
-	tview.Styles.TitleColor = tcell.GetColor(colorWhite)
-	tview.Styles.BorderColor = tcell.GetColor(colorWhite)
+	// tview.Styles.PrimitiveBackgroundColor = getThemeColor("colorBg")
+	// tview.Styles.TitleColor = getThemeColor("colorNormal")
+	// tview.Styles.BorderColor = getThemeColor("colorNormal")
 
-	header := tview.NewTextView().SetTextColor(tcell.GetColor(colorRed)).SetTextAlign(tview.AlignCenter).SetText("MEAT-PROXY")
+	header := tview.NewTextView().SetTextColor(getThemeColor("colorAccent")).SetTextAlign(tview.AlignCenter).SetText("MEAT-PROXY")
 
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true).SetTitle(" Notes ")
@@ -70,6 +82,20 @@ func main() {
 	initialiseBorderColorsListOrEditor(editor.Box)
 
 	help := tview.NewTextView().SetText("Tab: Switch panel focus | n: New note | Delete: Remove note")
+
+	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
+
+	bottom := tview.NewFlex().
+		AddItem(nil, 1, 0, false).
+		AddItem(nil, 1, 0, false).
+		AddItem(help, 0, 1, false)
+
+	root := tview.NewFlex().SetDirection(tview.FlexRow).
+		AddItem(header, 1, 0, false).
+		AddItem(top, 0, 1, true).
+		AddItem(bottom, 1, 0, false)
+
+	order := []tview.Primitive{list, editor} //TABCYCLE?
 
 	refresh := func() {
 		curAux := cur // remember before Clear/AddItem overwrite it
@@ -143,6 +169,36 @@ func main() {
 		app.SetFocus(list)
 	}
 
+	doChangeTheme := func() {
+		bg := getThemeColor("colorBg")
+		normal := getThemeColor("colorNormal")
+		accent := getThemeColor("colorAccent")
+
+		for _, b := range []*tview.Box{list.Box, editor.Box, header.Box, help.Box, top.Box, bottom.Box, root.Box} {
+			b.SetBackgroundColor(bg)
+		}
+
+		for _, b := range []*tview.Box{list.Box, editor.Box} {
+			b.SetTitleColor(normal)
+			b.SetBorderColor(normal)
+		}
+
+		if list.HasFocus() {
+			list.SetBorderColor(accent)
+		}
+
+		if editor.HasFocus() {
+			editor.SetBorderColor(accent)
+		}
+
+		list.SetMainTextColor(normal)
+		list.SetSelectedBackgroundColor(accent)
+		list.SetSelectedTextColor(bg)
+		editor.SetTextStyle(tcell.StyleDefault.Background(bg).Foreground(normal))
+		header.SetTextColor(accent)
+		help.SetTextColor(normal)
+	}
+
 	list.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
 		if e.Key() == tcell.KeyDelete { // On delete keyboard button press - remove a note
 			doDelete()
@@ -156,22 +212,15 @@ func main() {
 			return nil
 		}
 
+		if e.Rune() == 't' { // On y keyboard button press - change theme
+			themeIdx = (themeIdx + 1) % len(themes)
+			doChangeTheme()
+
+			return nil
+		}
+
 		return e // Pass other keys through
 	})
-
-	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
-
-	bottom := tview.NewFlex().
-		AddItem(nil, 1, 0, false).
-		AddItem(nil, 1, 0, false).
-		AddItem(help, 0, 1, false)
-
-	root := tview.NewFlex().SetDirection(tview.FlexRow).
-		AddItem(header, 1, 0, false).
-		AddItem(top, 0, 1, true).
-		AddItem(bottom, 1, 0, false)
-
-	order := []tview.Primitive{list, editor} //TABCYCLE?
 
 	app.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
 		if e.Key() != tcell.KeyTab {
@@ -191,6 +240,7 @@ func main() {
 		return nil
 	})
 
+	doChangeTheme()
 	refresh()
 
 	if err := app.SetRoot(root, true).EnableMouse(true).Run(); err != nil {
