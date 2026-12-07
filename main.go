@@ -21,8 +21,7 @@ type Theme map[string]string
 var themes = []Theme{
 	{"colorBg": "#1e1e2e", "colorNormal": "#ffffff", "colorAccent": "#ff004c"}, // meat-proxy default
 	{"colorBg": "#fdf6e3", "colorNormal": "#657b83", "colorAccent": "#93a1a1"}, // solarized light
-	{"colorBg": "#1e1e2e", "colorNormal": "#f8f8f2", "colorAccent": "#585b70"}, // mocha
-	{"colorBg": "#282a36", "colorNormal": "#ffffff", "colorAccent": "#6272a4"}, // dracula
+	{"colorBg": "#000000", "colorNormal": "#ffffff", "colorAccent": "#ffffff"}, // bw
 }
 
 var themeIdx int
@@ -81,7 +80,7 @@ func main() {
 	editor.SetBorder(true).SetTitle(" Edit ")
 	initialiseBorderColorsListOrEditor(editor.Box)
 
-	help := tview.NewTextView().SetText("Tab: Switch panel focus | n: New note | Delete: Remove note")
+	help := tview.NewTextView().SetText("Tab: Switch panel focus | N: New note | Delete: Remove note | T: change theme")
 
 	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
 
