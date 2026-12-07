@@ -20,9 +20,9 @@ type Theme map[string]string
 
 var themes = []Theme{
 	{"colorBg": "#1e1e2e", "colorNormal": "#ffffff", "colorAccent": "#ff004c"}, // meat-proxy default
+	{"colorBg": "#fdf6e3", "colorNormal": "#657b83", "colorAccent": "#93a1a1"}, // solarized light
 	{"colorBg": "#1e1e2e", "colorNormal": "#f8f8f2", "colorAccent": "#585b70"}, // mocha
 	{"colorBg": "#282a36", "colorNormal": "#ffffff", "colorAccent": "#6272a4"}, // dracula
-	{"colorBg": "#fdf6e3", "colorNormal": "#657b83", "colorAccent": "#93a1a1"}, // solarized light
 }
 
 var themeIdx int
@@ -173,36 +173,43 @@ func main() {
 	}
 
 	doChangeTheme := func() {
-		bg := getThemeColor("colorBg")
-		normal := getThemeColor("colorNormal")
-		accent := getThemeColor("colorAccent")
+		bgColor := getThemeColor("colorBg")
+		normalColor := getThemeColor("colorNormal")
+		accentColor := getThemeColor("colorAccent")
 
-		for _, b := range []*tview.Box{list.Box, editor.Box, header.Box, help.Box, spacer1, spacer2, top.Box, bottom.Box, root.Box} {
-			b.SetBackgroundColor(bg)
+		header.SetBackgroundColor(bgColor)
+		header.SetTextColor(accentColor)
+
+		list.SetBackgroundColor(bgColor)
+		list.SetMainTextColor(normalColor)
+		list.SetMainTextStyle(tcell.StyleDefault.Background(bgColor).Foreground(normalColor))
+		list.SetSelectedBackgroundColor(accentColor)
+		list.SetSelectedTextColor(bgColor)
+
+		editor.SetTextStyle(tcell.StyleDefault.Background(bgColor).Foreground(normalColor))
+
+		help.SetBackgroundColor(bgColor)
+		help.SetTextColor(normalColor)
+
+		spacer1.SetBackgroundColor(bgColor)
+		spacer2.SetBackgroundColor(bgColor)
+
+		for _, element := range []*tview.Box{editor.Box, top.Box, bottom.Box, root.Box} {
+			element.SetBackgroundColor(bgColor)
 		}
 
-		header.SetBackgroundColor(bg) // This fixes, change the way the for loop above works..
-		// Maybe remove the spacers..
-
 		for _, b := range []*tview.Box{list.Box, editor.Box} {
-			b.SetTitleColor(normal)
-			b.SetBorderColor(normal)
+			b.SetTitleColor(normalColor)
+			b.SetBorderColor(normalColor)
 		}
 
 		if list.HasFocus() {
-			list.SetBorderColor(accent)
+			list.SetBorderColor(accentColor)
 		}
 
 		if editor.HasFocus() {
-			editor.SetBorderColor(accent)
+			editor.SetBorderColor(accentColor)
 		}
-
-		list.SetMainTextColor(normal)
-		list.SetSelectedBackgroundColor(accent)
-		list.SetSelectedTextColor(bg)
-		editor.SetTextStyle(tcell.StyleDefault.Background(bg).Foreground(normal))
-		header.SetTextColor(accent)
-		help.SetTextColor(normal)
 	}
 
 	list.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
