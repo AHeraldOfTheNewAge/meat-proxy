@@ -1,6 +1,6 @@
 # meat-proxy
 
-A go tui note taking app
+A go tui note taking app built over tview
 
 Run
 
