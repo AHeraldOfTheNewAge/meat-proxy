@@ -10,8 +10,13 @@ import (
 )
 
 const (
-	dataFile = "notes.json"
+	dataFile   = "notes.json"
+	configFile = "meat-proxy-config.json"
 )
+
+type Config struct {
+	Theme int `json:"theme"`
+}
 
 var notes []string
 var cur int
@@ -31,13 +36,25 @@ func getThemeColor(colorType string) tcell.Color { //TODO -> THEMEIDX
 }
 
 func load() {
-	b, err := os.ReadFile(dataFile)
+	a, err := os.ReadFile(dataFile)
 
-	if err != nil { //TODO Maybe trigger some errors?
+	if err != nil { //TODO Maybe trigger some errors? //Maybe crash the whole thing?
 		return
 	}
 
-	json.Unmarshal(b, &notes)
+	json.Unmarshal(a, &notes)
+
+	b, err2 := os.ReadFile(configFile)
+
+	if err2 != nil { //TODO???
+		return
+	}
+
+	var config Config
+
+	if json.Unmarshal(b, &config) == nil && config.Theme >= 0 && config.Theme < len(themes) {
+		themeIdx = config.Theme
+	}
 }
 
 func save() {
@@ -59,6 +76,11 @@ func initialiseBorderColorsListOrEditor(element *tview.Box) {
 	element.SetBorderColor(getThemeColor("colorNormal"))
 	element.SetFocusFunc(func() { element.SetBorderColor(getThemeColor("colorAccent")) })
 	element.SetBlurFunc(func() { element.SetBorderColor(getThemeColor("colorNormal")) })
+}
+
+func saveConfig() {
+	b, _ := json.Marshal(Config{Theme: themeIdx})
+	os.WriteFile(configFile, b, 0o644)
 }
 
 func main() {
@@ -227,6 +249,7 @@ func main() {
 		if e.Rune() == 't' { // On y keyboard button press - change theme
 			themeIdx = (themeIdx + 1) % len(themes)
 			doChangeTheme()
+			saveConfig()
 
 			return nil
 		}
