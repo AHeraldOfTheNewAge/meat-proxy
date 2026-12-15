@@ -102,7 +102,7 @@ func main() {
 	editor.SetBorder(true).SetTitle(" Edit ")
 	initialiseBorderColorsListOrEditor(editor.Box)
 
-	help := tview.NewTextView().SetText("Tab: Switch panel focus | N: New note | Delete: Remove note | T: change theme")
+	help := tview.NewTextView().SetText("Shift + Tab: Switch panel focus | N: New note | Delete: Remove note | T: change theme")
 
 	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
 
@@ -258,7 +258,7 @@ func main() {
 	})
 
 	app.SetInputCapture(func(e *tcell.EventKey) *tcell.EventKey {
-		if e.Key() != tcell.KeyTab {
+		if e.Key() != tcell.KeyBacktab {
 			return e
 		}
 
