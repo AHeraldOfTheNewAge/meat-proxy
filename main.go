@@ -31,7 +31,7 @@ var themes = []Theme{
 
 var themeIdx int
 
-func getThemeColor(colorType string) tcell.Color { //TODO -> THEMEIDX
+func getThemeColor(colorType string) tcell.Color {
 	return tcell.GetColor(themes[themeIdx][colorType])
 }
 
@@ -72,12 +72,6 @@ func getNoteTitle(s string) string {
 	return t
 }
 
-func initialiseBorderColorsListOrEditor(element *tview.Box) {
-	element.SetBorderColor(getThemeColor("colorNormal"))
-	element.SetFocusFunc(func() { element.SetBorderColor(getThemeColor("colorAccent")) })
-	element.SetBlurFunc(func() { element.SetBorderColor(getThemeColor("colorNormal")) })
-}
-
 func saveConfig() {
 	b, _ := json.Marshal(Config{Theme: themeIdx})
 	os.WriteFile(configFile, b, 0o644)
@@ -88,23 +82,27 @@ func main() {
 
 	app := tview.NewApplication()
 
-	// tview.Styles.PrimitiveBackgroundColor = getThemeColor("colorBg")
-	// tview.Styles.TitleColor = getThemeColor("colorNormal")
-	// tview.Styles.BorderColor = getThemeColor("colorNormal")
-
 	header := tview.NewTextView().SetTextColor(getThemeColor("colorAccent")).SetTextAlign(tview.AlignCenter).SetText("MEAT-PROXY")
 
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true).SetTitle(" Notes ")
-	initialiseBorderColorsListOrEditor(list.Box)
+
+	fileName := tview.NewInputField()
+	fileName.SetBorder(true).SetTitle(" Filename ")
 
 	editor := tview.NewTextArea()
 	editor.SetBorder(true).SetTitle(" Edit ")
-	initialiseBorderColorsListOrEditor(editor.Box)
+
+	right := tview.NewFlex().SetDirection(tview.FlexRow).
+		AddItem(fileName, 3, 0, false). // 3 rows: border + 1 line of text + border
+		AddItem(editor, 0, 1, false)
+
+	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(right, 0, 1, false)
+
+	location := tview.NewInputField()
+	location.SetBorder(true).SetTitle(" Location ")
 
 	help := tview.NewTextView().SetText("Shift + Tab: Switch panel focus | N: New note | Delete: Remove note | T: change theme")
-
-	top := tview.NewFlex().AddItem(list, 40, 0, true).AddItem(editor, 0, 1, false)
 
 	spacer1 := tview.NewBox()
 	spacer2 := tview.NewBox()
@@ -117,9 +115,10 @@ func main() {
 	root := tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(header, 1, 0, false).
 		AddItem(top, 0, 1, true).
+		AddItem(location, 3, 0, false).
 		AddItem(bottom, 1, 0, false)
 
-	order := []tview.Primitive{list, editor} //TABCYCLE?
+	order := []tview.Primitive{list, fileName, editor, location} //TABCYCLE?
 
 	refresh := func() {
 		curAux := cur // remember before Clear/AddItem overwrite it
@@ -207,7 +206,15 @@ func main() {
 		list.SetSelectedBackgroundColor(accentColor)
 		list.SetSelectedTextColor(bgColor)
 
+		fileName.SetBackgroundColor(bgColor)
+		fileName.SetFieldBackgroundColor(bgColor)
+		fileName.SetFieldTextColor(normalColor)
+
 		editor.SetTextStyle(tcell.StyleDefault.Background(bgColor).Foreground(normalColor))
+
+		location.SetBackgroundColor(bgColor)
+		location.SetFieldBackgroundColor(bgColor)
+		location.SetFieldTextColor(normalColor)
 
 		help.SetBackgroundColor(bgColor)
 		help.SetTextColor(normalColor)
@@ -219,17 +226,8 @@ func main() {
 			element.SetBackgroundColor(bgColor)
 		}
 
-		for _, b := range []*tview.Box{list.Box, editor.Box} {
+		for _, b := range []*tview.Box{list.Box, fileName.Box, editor.Box, location.Box} {
 			b.SetTitleColor(normalColor)
-			b.SetBorderColor(normalColor)
-		}
-
-		if list.HasFocus() {
-			list.SetBorderColor(accentColor)
-		}
-
-		if editor.HasFocus() {
-			editor.SetBorderColor(accentColor)
 		}
 	}
 
@@ -273,6 +271,22 @@ func main() {
 		}
 
 		return nil
+	})
+
+	borders := []*tview.Box{list.Box, fileName.Box, editor.Box, location.Box}
+
+	app.SetBeforeDrawFunc(func(s tcell.Screen) bool { // Border on focus change color!!
+		for i, p := range order {
+			c := getThemeColor("colorNormal")
+
+			if p.HasFocus() {
+				c = getThemeColor("colorAccent")
+			}
+
+			borders[i].SetBorderColor(c)
+		}
+
+		return false
 	})
 
 	doChangeTheme()
